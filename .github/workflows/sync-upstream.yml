@@ -55,8 +55,8 @@ jobs:
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 12.23.0
+        # 不写死版本：自动读取上游 packageManager 字段（pnpm@12.26.0）
+        # 写死旧版本会导致 lockfile 不兼容 → 依赖装错 → 部署失败
 
       - name: 安装 Node.js
         uses: actions/setup-node@v4
@@ -125,7 +125,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler deploy --config wrangler.local.toml
+        run: |
+          set -o pipefail
+          pnpm exec wrangler deploy --config wrangler.local.toml 2>&1 | tee deploy-output.log
 
       - name: 汇报结果
         run: |
