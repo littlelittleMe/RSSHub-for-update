@@ -53,17 +53,26 @@ jobs:
         id: upstream
         run: echo "sha=$(git -C upstream rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: 安装 pnpm
-        uses: pnpm/action-setup@v4
-        # 不写死版本：自动读取上游 packageManager 字段（pnpm@12.26.0）
-        # 写死旧版本会导致 lockfile 不兼容 → 依赖装错 → 部署失败
-
       - name: 安装 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '26'
-          cache: pnpm
-          cache-dependency-path: upstream/pnpm-lock.yaml
+
+      - name: 安装 pnpm（版本从上游 package.json 自动读取）
+        working-directory: upstream
+        run: |
+          # 上游 package.json 的 packageManager 字段是唯一事实来源。
+          # 写死版本会在上游升级 pnpm 后导致 lockfile 装错、部署失败。
+          # Node 26 自带 corepack，直接用它按 packageManager 自动切换版本。
+          VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          echo "上游要求 pnpm@$VERSION"
+          corepack enable
+          corepack prepare "pnpm@$VERSION" --activate
+          echo "实际版本：$(pnpm --version)"
+          if [ "$(pnpm --version)" != "$VERSION" ]; then
+            echo "::error::pnpm 版本不匹配（期望 $VERSION）"
+            exit 1
+          fi
 
       - name: 准备部署配置
         working-directory: upstream
